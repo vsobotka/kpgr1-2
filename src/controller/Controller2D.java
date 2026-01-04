@@ -34,10 +34,10 @@ public class Controller2D {
     private boolean snap = false;
     private boolean interpolate = false;
     private Mode mode = Mode.DRAW_POLYGON;
-    private int highlightedPointIndex = -1;
+    private Point highlightedPoint;
     private Point previewPoint = null;
     private int previewLineIndex = -1;
-    private boolean showClipPolygon = true;
+    private boolean showClipPolygon = false;
     private boolean scanLineFillActive = false;
     private int scanLineFillColor = 0;
 
@@ -80,9 +80,8 @@ public class Controller2D {
                 } else if (e.getKeyCode() == KeyEvent.VK_R) {
                     colorIndex = (colorIndex + 1) % colors.length;
                     color = colors[colorIndex];
-                    if (mode == Mode.EDIT && highlightedPointIndex >= 0) {
-                        Point oldPoint = polygon.getPoint(highlightedPointIndex);
-                        polygon.setPoint(new Point(oldPoint.getX(), oldPoint.getY(), color, oldPoint.isInterpolate()), highlightedPointIndex);
+                    if (mode == Mode.EDIT && highlightedPoint != null) {
+                        highlightedPoint.setColor(color);
                     }
                 } else if (e.getKeyCode() == KeyEvent.VK_SHIFT) {
                     if (mode == Mode.EDIT || mode == Mode.FILL) return;
@@ -92,20 +91,19 @@ public class Controller2D {
                     if (mode == Mode.FILL) return;
 
                     interpolate = !interpolate;
-                    if (mode == Mode.EDIT && highlightedPointIndex >= 0) {
-                        Point oldPoint = polygon.getPoint(highlightedPointIndex);
-                        polygon.setPoint(new Point(oldPoint.getX(), oldPoint.getY(), oldPoint.getColor(), interpolate), highlightedPointIndex);
+                    if (mode == Mode.EDIT && highlightedPoint != null) {
+                        highlightedPoint.setInterpolate(interpolate);
                     }
                 } else if (e.getKeyCode() == KeyEvent.VK_E) {
                     mode = (mode == Mode.EDIT) ? Mode.DRAW_POLYGON : Mode.EDIT;
                 } else if (e.getKeyCode() == KeyEvent.VK_X) {
-                    if (mode != Mode.EDIT || highlightedPointIndex == -1) return;
+                    if (mode != Mode.EDIT || highlightedPoint == null) return;
 
                     if (polygon.getSize() <= 2) {
                         clearHighlightedPoint();
                         polygon = new Polygon();
                     } else {
-                        polygon.removePoint(highlightedPointIndex);
+                        polygon.removePoint(highlightedPoint);
                         clearHighlightedPoint();
                     }
                 } else if (e.getKeyCode() == KeyEvent.VK_F) {
@@ -178,9 +176,9 @@ public class Controller2D {
                         return;
 
                     case EDIT:
-                        if (highlightedPointIndex >= 0) {
-                            Point previousPoint = polygon.getPoint(highlightedPointIndex);
-                            polygon.setPoint(new Point(e.getX(), e.getY(), previousPoint.getColor(), previousPoint.isInterpolate()), highlightedPointIndex);
+                        if (highlightedPoint != null) {
+                            highlightedPoint.setX(e.getX());
+                            highlightedPoint.setY(e.getY());
                         }
                         drawScene();
                         break;
@@ -211,7 +209,6 @@ public class Controller2D {
                         if (rectangle.isComplete() || rectangle.getPoint1() == null) return;
 
                         rectangle.setHeight(e.getY() - rectangle.getPoint1().getY());
-                        System.out.println(rectangle.getHeight());
                         drawScene();
                         break;
 
@@ -341,9 +338,9 @@ public class Controller2D {
             g.drawString("[V] Show clip polygon OFF", 10, 240);
         }
 
-        if (mode == Mode.EDIT && highlightedPointIndex >= 0) {
+        if (mode == Mode.EDIT && highlightedPoint != null) {
             g.setColor(Color.RED);
-            g.drawRect(polygon.getPoint(highlightedPointIndex).getX() - 5, polygon.getPoint(highlightedPointIndex).getY() - 5, 10, 10);
+            g.drawRect(highlightedPoint.getX() - 5, highlightedPoint.getY() - 5, 10, 10);
         }
 
         if (mode == Mode.EDIT && previewPoint != null) {
@@ -384,7 +381,7 @@ public class Controller2D {
             int dy = Math.abs(point.getY() - y);
 
             if (dx < 10 && dy < 10) {
-                highlightedPointIndex = i;
+                highlightedPoint = point;
                 interpolate = point.isInterpolate();
                 color = point.getColor();
                 clearPreviewPoint();
@@ -393,6 +390,20 @@ public class Controller2D {
             }
         }
 
+        for (int i = 0; i < clipPolygon.getSize(); i++) {
+            Point point = clipPolygon.getPoint(i);
+            int dx = Math.abs(point.getX() - x);
+            int dy = Math.abs(point.getY() - y);
+
+            if (dx < 10 && dy < 10) {
+                highlightedPoint = point;
+                clearPreviewPoint();
+                drawScene();
+                return true;
+            }
+        }
+
+        clearHighlightedPoint();
         return false;
     }
 
@@ -432,7 +443,7 @@ public class Controller2D {
     }
 
     private void clearHighlightedPoint() {
-        highlightedPointIndex = -1;
+        highlightedPoint = null;
     }
 
     private void clearPolygon() {

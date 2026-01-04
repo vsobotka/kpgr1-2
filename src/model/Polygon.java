@@ -33,7 +33,7 @@ public class Polygon {
         points.add(index, p);
     }
 
-    public void removePoint(int index) {
-        points.remove(index);
+    public void removePoint(Point p) {
+        points.remove(p);
     }
 }
