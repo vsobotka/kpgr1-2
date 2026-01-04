@@ -1,5 +1,6 @@
 package controller;
 
+import fill.SeedFill;
 import model.Point;
 import model.Polygon;
 import rasterize.FilledLineRasterizer;
@@ -32,6 +33,7 @@ public class Controller2D {
     private int highlightedPointIndex = -1;
     private Point previewPoint = null;
     private int previewLineIndex = -1;
+    private boolean fillMode = false;
 
     public Controller2D(Panel panel) {
         this.panel = panel;
@@ -65,16 +67,20 @@ public class Controller2D {
                         polygon.setPoint(new Point(oldPoint.getX(), oldPoint.getY(), color, oldPoint.isInterpolate()), highlightedPointIndex);
                     }
                 } else if (e.getKeyCode() == KeyEvent.VK_SHIFT) {
-                    if (editMode) return;
+                    if (editMode || fillMode) return;
 
                     snap = !snap;
                 } else if (e.getKeyCode() == KeyEvent.VK_I) {
+                    if (fillMode) return;
+
                     interpolate = !interpolate;
                     if (editMode && highlightedPointIndex >= 0) {
                         Point oldPoint = polygon.getPoint(highlightedPointIndex);
                         polygon.setPoint(new Point(oldPoint.getX(), oldPoint.getY(), oldPoint.getColor(), interpolate), highlightedPointIndex);
                     }
                 } else if (e.getKeyCode() == KeyEvent.VK_E) {
+                    if (fillMode) return;
+
                     editMode = !editMode;
                 } else if (e.getKeyCode() == KeyEvent.VK_X) {
                     if (!editMode || highlightedPointIndex == -1) return;
@@ -86,6 +92,10 @@ public class Controller2D {
                         polygon.removePoint(highlightedPointIndex);
                         clearHighlightedPoint();
                     }
+                } else if (e.getKeyCode() == KeyEvent.VK_F) {
+                    if (editMode) return;
+
+                    fillMode = !fillMode;
                 }
 
                 drawScene();
@@ -107,6 +117,13 @@ public class Controller2D {
                     return;
                 }
 
+                if (fillMode) {
+                    SeedFill fill = new SeedFill(panel.getRaster(), e.getX(), e.getY(), color);
+                    fill.fill();
+                    panel.repaint();
+                    return;
+                }
+
                 if (polygon.getSize() == 0) {
                     Point currentPoint = new Point(e.getX(), e.getY(), color, interpolate);
                     polygon.addPoint(currentPoint);
@@ -123,6 +140,8 @@ public class Controller2D {
         panel.addMouseMotionListener(new MouseAdapter() {
             @Override
             public void mouseDragged(MouseEvent e) {
+                if (fillMode) return;
+
                 if (editMode) {
                     if (highlightedPointIndex >= 0) {
                         Point previousPoint = polygon.getPoint(highlightedPointIndex);
@@ -183,6 +202,7 @@ public class Controller2D {
         LineRasterizer lineRasterizer = new FilledLineRasterizer(panel.getRaster());
         PolygonRasterizer polygonRasterizer = new PolygonRasterizer(lineRasterizer);
         polygonRasterizer.rasterize(polygon);
+
         renderUI();
 
         panel.repaint();
@@ -227,6 +247,14 @@ public class Controller2D {
 
         if (editMode) {
             g.drawString("[X] Remove highlighted point", 10, 120);
+        }
+
+        if (fillMode) {
+            g.setColor(new Color(colors[0]));
+            g.drawString("[F] Fill mode ON", 10, 140);
+            g.setColor(Color.WHITE);
+        } else {
+            g.drawString("[F] Fill mode OFF", 10, 140);
         }
 
         if (editMode && highlightedPointIndex >= 0) {

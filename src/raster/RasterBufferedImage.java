@@ -20,7 +20,11 @@ public class RasterBufferedImage implements Raster {
 
     @Override
     public int getPixel(int x, int y) {
-        return 0;
+        if (x >= 0 && x < getWidth() && y >= 0 && y < getHeight()) {
+            return image.getRGB(x, y);
+        } else {
+            return -1;
+        }
     }
 
     @Override
