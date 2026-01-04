@@ -3,6 +3,7 @@ package controller;
 import fill.SeedFill;
 import model.Point;
 import model.Polygon;
+import model.Rectangle;
 import rasterize.FilledLineRasterizer;
 import rasterize.LineRasterizer;
 import rasterize.PolygonRasterizer;
@@ -25,6 +26,7 @@ public class Controller2D {
     };
 
     private Polygon polygon;
+    private Rectangle rectangle;
     private int colorIndex = 0;
     private int color = colors[colorIndex];
     private boolean snap = false;
@@ -34,10 +36,12 @@ public class Controller2D {
     private Point previewPoint = null;
     private int previewLineIndex = -1;
     private boolean fillMode = false;
+    private boolean drawRectangle = false;
 
     public Controller2D(Panel panel) {
         this.panel = panel;
         this.polygon = new Polygon();
+        this.rectangle = new Rectangle();
 
         initListeners();
         drawScene();
@@ -56,9 +60,7 @@ public class Controller2D {
             @Override
             public void keyReleased(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_C) {
-                    clearPreviewPoint();
-                    clearHighlightedPoint();
-                    polygon = new Polygon();
+                    clearAll();
                 } else if (e.getKeyCode() == KeyEvent.VK_R) {
                     colorIndex = (colorIndex + 1) % colors.length;
                     color = colors[colorIndex];
@@ -96,6 +98,8 @@ public class Controller2D {
                     if (editMode) return;
 
                     fillMode = !fillMode;
+                } else if (e.getKeyCode() == KeyEvent.VK_D) {
+                    drawRectangle = !drawRectangle;
                 }
 
                 drawScene();
@@ -114,6 +118,18 @@ public class Controller2D {
                         drawScene();
                     }
 
+                    return;
+                }
+
+                if (drawRectangle) {
+                    if (rectangle.isComplete()) return;
+
+                    if (rectangle.getPoint1() != null) {
+                        rectangle.setComplete(true);
+                    } else {
+                        rectangle.setPoint1(new Point(e.getX(), e.getY(), color, interpolate));
+                    }
+                    drawScene();
                     return;
                 }
 
@@ -152,6 +168,14 @@ public class Controller2D {
                     return;
                 }
 
+                if (drawRectangle) {
+                    if (rectangle.isComplete()) return;
+
+                    rectangle.setPoint2(new Point(e.getX(), e.getY(), color, interpolate));
+                    drawScene();
+                    return;
+                }
+
                 if (snap) {
                     Point previousPoint = polygon.getPoint(polygon.getSize() - 2);
                     polygon.replaceLastPoint(createPointWithAdjustedPosition(previousPoint.getX(), previousPoint.getY(), e.getX(), e.getY()));
@@ -164,34 +188,43 @@ public class Controller2D {
 
             @Override
             public void mouseMoved(MouseEvent e) {
-                if (!editMode) return;
+                if (drawRectangle) {
+                    if (rectangle.isComplete() || rectangle.getPoint1() == null) return;
 
-                if (checkPointProximity(e.getX(), e.getY())) return;
-
-                clearPreviewPoint();
-
-                for (int i = 0; i < polygon.getSize(); i++) {
-                    Point p1 = polygon.getPoint(i);
-                    Point p2 = polygon.getPoint(i + 1 == polygon.getSize() ? 0 : i + 1);
-
-                    int steps = Math.max(Math.abs(p2.getX() - p1.getX()), Math.abs(p2.getY() - p1.getY()));
-
-                    for (int step = 0; step <= steps; step++) {
-                        int px = p1.getX() + (p2.getX() - p1.getX()) * step / steps;
-                        int py = p1.getY() + (p2.getY() - p1.getY()) * step / steps;
-
-                        if (Math.abs(px - e.getX()) < 10 && Math.abs(py - e.getY()) < 10) {
-                            previewPoint = new Point(px, py, color, interpolate);
-                            previewLineIndex = i;
-                            clearHighlightedPoint();
-                            break;
-                        }
-                    }
-
-                    if (previewPoint != null) break;
+                    rectangle.setHeight(e.getY() - rectangle.getPoint1().getY());
+                    System.out.println(rectangle.getHeight());
+                    drawScene();
+                    return;
                 }
 
-                drawScene();
+                if (editMode) {
+                    if (checkPointProximity(e.getX(), e.getY())) return;
+
+                    clearPreviewPoint();
+
+                    for (int i = 0; i < polygon.getSize(); i++) {
+                        Point p1 = polygon.getPoint(i);
+                        Point p2 = polygon.getPoint(i + 1 == polygon.getSize() ? 0 : i + 1);
+
+                        int steps = Math.max(Math.abs(p2.getX() - p1.getX()), Math.abs(p2.getY() - p1.getY()));
+
+                        for (int step = 0; step <= steps; step++) {
+                            int px = p1.getX() + (p2.getX() - p1.getX()) * step / steps;
+                            int py = p1.getY() + (p2.getY() - p1.getY()) * step / steps;
+
+                            if (Math.abs(px - e.getX()) < 10 && Math.abs(py - e.getY()) < 10) {
+                                previewPoint = new Point(px, py, color, interpolate);
+                                previewLineIndex = i;
+                                clearHighlightedPoint();
+                                break;
+                            }
+                        }
+
+                        if (previewPoint != null) break;
+                    }
+
+                    drawScene();
+                }
             }
         });
     }
@@ -202,6 +235,7 @@ public class Controller2D {
         LineRasterizer lineRasterizer = new FilledLineRasterizer(panel.getRaster());
         PolygonRasterizer polygonRasterizer = new PolygonRasterizer(lineRasterizer);
         polygonRasterizer.rasterize(polygon);
+        polygonRasterizer.rasterize(rectangle.getPolygon());
 
         renderUI();
 
@@ -213,48 +247,57 @@ public class Controller2D {
         g.setColor(Color.WHITE);
 
         g.drawString("Polygon size: " + polygon.getSize(), 10, 20);
-        g.drawString("[C] Clear", 10, 40);
+        g.drawString("Rectangle size: " + rectangle.getPolygon().getSize(), 10, 40);
+        g.drawString("[C] Clear", 10, 60);
 
         g.setColor(new Color(color));
-        g.drawString("[R] Color", 10, 60);
+        g.drawString("[R] Color", 10, 80);
         g.setColor(Color.WHITE);
 
         if (interpolate) {
             g.setColor(new Color(colors[0]));
-            g.drawString("[I] Interpolate ON", 10, 80);
+            g.drawString("[I] Interpolate ON", 10, 100);
             g.setColor(Color.WHITE);
         } else {
-            g.drawString("[I] Interpolate OFF", 10, 80);
+            g.drawString("[I] Interpolate OFF", 10, 100);
         }
 
         if (editMode) {
             g.setColor(new Color(colors[0]));
-            g.drawString("[E] Edit mode ON", 10, 100);
+            g.drawString("[E] Edit mode ON", 10, 120);
             g.setColor(Color.WHITE);
         } else {
-            g.drawString("[E] Edit mode OFF", 10, 100);
+            g.drawString("[E] Edit mode OFF", 10, 120);
         }
 
         if (!editMode) {
             if (snap) {
                 g.setColor(new Color(colors[0]));
-                g.drawString("[SHIFT] Snap ON", 10, 120);
+                g.drawString("[SHIFT] Snap ON", 10, 140);
                 g.setColor(Color.WHITE);
             } else {
-                g.drawString("[SHIFT] Snap OFF", 10, 120);
+                g.drawString("[SHIFT] Snap OFF", 10, 140);
             }
         }
 
         if (editMode) {
-            g.drawString("[X] Remove highlighted point", 10, 120);
+            g.drawString("[X] Remove highlighted point", 10, 140);
         }
 
         if (fillMode) {
             g.setColor(new Color(colors[0]));
-            g.drawString("[F] Fill mode ON", 10, 140);
+            g.drawString("[F] Fill mode ON", 10, 160);
             g.setColor(Color.WHITE);
         } else {
-            g.drawString("[F] Fill mode OFF", 10, 140);
+            g.drawString("[F] Fill mode OFF", 10, 160);
+        }
+
+        if (drawRectangle) {
+            g.setColor(new Color(colors[0]));
+            g.drawString("[D] Draw rectangle ON", 10, 180);
+            g.setColor(Color.WHITE);
+        } else {
+            g.drawString("[D] Draw rectangle OFF", 10, 180);
         }
 
         if (editMode && highlightedPointIndex >= 0) {
@@ -312,6 +355,13 @@ public class Controller2D {
         return false;
     }
 
+    private void clearAll() {
+        clearPolygon();
+        clearRectangle();
+        clearPreviewPoint();
+        clearHighlightedPoint();
+    }
+
     private void clearPreviewPoint() {
         previewPoint = null;
         previewLineIndex = -1;
@@ -319,5 +369,13 @@ public class Controller2D {
 
     private void clearHighlightedPoint() {
         highlightedPointIndex = -1;
+    }
+
+    private void clearPolygon() {
+        polygon = new Polygon();
+    }
+
+    private void clearRectangle() {
+        rectangle = new Rectangle();
     }
 }
