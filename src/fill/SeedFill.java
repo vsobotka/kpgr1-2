@@ -3,25 +3,28 @@ package fill;
 import model.Point;
 import raster.Raster;
 
+import java.awt.*;
 import java.util.Stack;
 
 public class SeedFill implements Filler {
 
     private final Raster raster;
     private final int seedX, seedY, color;
+    private final PatternFill pattern;
 
     public SeedFill(Raster raster, int seedX, int seedY, int color) {
         this.raster = raster;
         this.seedX = seedX;
         this.seedY = seedY;
         this.color = color;
+        this.pattern = new CheckerboardPattern(color, Color.WHITE.getRGB(), 10);
     }
 
     @Override
     public void fill() {
         int originalColor = raster.getPixel(seedX, seedY);
 
-        if (originalColor == color) {
+        if (pattern == null && originalColor == color) {
             return;
         }
 
@@ -36,7 +39,8 @@ public class SeedFill implements Filler {
             // Already filled or a boundary
             if (pointColor != originalColor) continue;
 
-            raster.setPixel(p.getX(), p.getY(), color);
+            int fillColor = pattern != null ? pattern.paint(p.getX(), p.getY()) : color;
+            raster.setPixel(p.getX(), p.getY(), fillColor);
 
             Point p1 = new Point(p.getX() - 1, p.getY());
             if (raster.getPixel(p1.getX(), p1.getY()) == originalColor) {
