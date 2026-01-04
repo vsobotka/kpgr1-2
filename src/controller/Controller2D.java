@@ -1,5 +1,6 @@
 package controller;
 
+import clip.PolygonClipper;
 import fill.SeedFill;
 import model.Point;
 import model.Polygon;
@@ -16,13 +17,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
 public class Controller2D {
-    private enum Mode {
-        DRAW_POLYGON,
-        EDIT,
-        FILL,
-        DRAW_RECTANGLE
-    }
-
     private final Panel panel;
     private final int[] colors = {
             0x00FFFF,  // Cyan
@@ -31,7 +25,7 @@ public class Controller2D {
             0xCCFF00,  // Electric Lime
             0xFF1493   // Deep Pink
     };
-
+    private Polygon clipPolygon;
     private Polygon polygon;
     private Rectangle rectangle;
     private int colorIndex = 0;
@@ -42,14 +36,28 @@ public class Controller2D {
     private int highlightedPointIndex = -1;
     private Point previewPoint = null;
     private int previewLineIndex = -1;
+    private boolean showClipPolygon = true;
 
     public Controller2D(Panel panel) {
         this.panel = panel;
         this.polygon = new Polygon();
         this.rectangle = new Rectangle();
+        this.clipPolygon = createDefaultClipPolygon();
 
         initListeners();
         drawScene();
+    }
+
+    private Polygon createDefaultClipPolygon() {
+        Polygon clip = new Polygon();
+
+        clip.addPoint(new Point(400, 150, 0xFF0000, false));   // Top
+        clip.addPoint(new Point(543, 254, 0xFF0000, false));   // Right-top
+        clip.addPoint(new Point(492, 421, 0xFF0000, false));   // Right-bottom
+        clip.addPoint(new Point(308, 421, 0xFF0000, false));   // Left-bottom
+        clip.addPoint(new Point(257, 254, 0xFF0000, false));   // Left-top
+
+        return clip;
     }
 
     private void initListeners() {
@@ -101,6 +109,10 @@ public class Controller2D {
                     mode = (mode == Mode.FILL) ? Mode.DRAW_POLYGON : Mode.FILL;
                 } else if (e.getKeyCode() == KeyEvent.VK_D) {
                     mode = (mode == Mode.DRAW_RECTANGLE) ? Mode.DRAW_POLYGON : Mode.DRAW_RECTANGLE;
+                } else if (e.getKeyCode() == KeyEvent.VK_P) {
+                    performClipping();
+                } else if (e.getKeyCode() == KeyEvent.VK_V) {
+                    showClipPolygon = !showClipPolygon;
                 }
 
                 drawScene();
@@ -236,6 +248,11 @@ public class Controller2D {
 
         LineRasterizer lineRasterizer = new FilledLineRasterizer(panel.getRaster());
         PolygonRasterizer polygonRasterizer = new PolygonRasterizer(lineRasterizer);
+
+        if (showClipPolygon) {
+            polygonRasterizer.rasterize(clipPolygon);
+        }
+
         polygonRasterizer.rasterize(polygon);
         polygonRasterizer.rasterize(rectangle.getPolygon());
 
@@ -302,6 +319,16 @@ public class Controller2D {
             g.drawString("[D] Draw rectangle OFF", 10, 180);
         }
 
+        g.drawString("[P] Clip polygon", 10, 200);
+
+        if (showClipPolygon) {
+            g.setColor(new Color(colors[0]));
+            g.drawString("[V] Show clip polygon ON", 10, 220);
+            g.setColor(Color.WHITE);
+        } else {
+            g.drawString("[V] Show clip polygon OFF", 10, 220);
+        }
+
         if (mode == Mode.EDIT && highlightedPointIndex >= 0) {
             g.setColor(Color.RED);
             g.drawRect(polygon.getPoint(highlightedPointIndex).getX() - 5, polygon.getPoint(highlightedPointIndex).getY() - 5, 10, 10);
@@ -357,11 +384,24 @@ public class Controller2D {
         return false;
     }
 
+    private void performClipping() {
+        if (polygon.getSize() < 3) {
+            return;
+        }
+
+        PolygonClipper clipper = new PolygonClipper(clipPolygon);
+        polygon = clipper.clip(polygon);
+
+        clearHighlightedPoint();
+        clearPreviewPoint();
+    }
+
     private void clearAll() {
         clearPolygon();
         clearRectangle();
         clearPreviewPoint();
         clearHighlightedPoint();
+        clearClipPolygon();
     }
 
     private void clearPreviewPoint() {
@@ -379,5 +419,16 @@ public class Controller2D {
 
     private void clearRectangle() {
         rectangle = new Rectangle();
+    }
+
+    private void clearClipPolygon() {
+        clipPolygon = createDefaultClipPolygon();
+    }
+
+    private enum Mode {
+        DRAW_POLYGON,
+        EDIT,
+        FILL,
+        DRAW_RECTANGLE
     }
 }
