@@ -25,10 +25,6 @@ public class Polygon {
         return points.get(index);
     }
 
-    public void setPoint(Point p, int index) {
-        points.set(index, p);
-    }
-
     public void insertPoint(Point p, int index) {
         points.add(index, p);
     }
