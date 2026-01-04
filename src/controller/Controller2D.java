@@ -1,6 +1,7 @@
 package controller;
 
 import clip.PolygonClipper;
+import fill.ScanLine;
 import fill.SeedFill;
 import model.Point;
 import model.Polygon;
@@ -37,6 +38,8 @@ public class Controller2D {
     private Point previewPoint = null;
     private int previewLineIndex = -1;
     private boolean showClipPolygon = true;
+    private boolean scanLineFillActive = false;
+    private int scanLineFillColor = 0;
 
     public Controller2D(Panel panel) {
         this.panel = panel;
@@ -111,6 +114,8 @@ public class Controller2D {
                     mode = (mode == Mode.DRAW_RECTANGLE) ? Mode.DRAW_POLYGON : Mode.DRAW_RECTANGLE;
                 } else if (e.getKeyCode() == KeyEvent.VK_P) {
                     performClipping();
+                } else if (e.getKeyCode() == KeyEvent.VK_S) {
+                    performScanLineFill();
                 } else if (e.getKeyCode() == KeyEvent.VK_V) {
                     showClipPolygon = !showClipPolygon;
                 }
@@ -256,6 +261,12 @@ public class Controller2D {
         polygonRasterizer.rasterize(polygon);
         polygonRasterizer.rasterize(rectangle.getPolygon());
 
+        // Re-apply scan-line fill if active
+        if (scanLineFillActive && polygon.getSize() >= 3) {
+            ScanLine scanLine = new ScanLine(panel.getRaster(), polygon, scanLineFillColor);
+            scanLine.fill();
+        }
+
         renderUI();
 
         panel.repaint();
@@ -320,13 +331,14 @@ public class Controller2D {
         }
 
         g.drawString("[P] Clip polygon", 10, 200);
+        g.drawString("[S] Scan-line fill", 10, 220);
 
         if (showClipPolygon) {
             g.setColor(new Color(colors[0]));
-            g.drawString("[V] Show clip polygon ON", 10, 220);
+            g.drawString("[V] Show clip polygon ON", 10, 240);
             g.setColor(Color.WHITE);
         } else {
-            g.drawString("[V] Show clip polygon OFF", 10, 220);
+            g.drawString("[V] Show clip polygon OFF", 10, 240);
         }
 
         if (mode == Mode.EDIT && highlightedPointIndex >= 0) {
@@ -396,12 +408,22 @@ public class Controller2D {
         clearPreviewPoint();
     }
 
+    private void performScanLineFill() {
+        if (polygon.getSize() < 3) {
+            return;
+        }
+
+        scanLineFillActive = true;
+        scanLineFillColor = color;
+    }
+
     private void clearAll() {
         clearPolygon();
         clearRectangle();
         clearPreviewPoint();
         clearHighlightedPoint();
         clearClipPolygon();
+        clearScanLineFill();
     }
 
     private void clearPreviewPoint() {
@@ -423,6 +445,11 @@ public class Controller2D {
 
     private void clearClipPolygon() {
         clipPolygon = createDefaultClipPolygon();
+    }
+
+    private void clearScanLineFill() {
+        scanLineFillActive = false;
+        scanLineFillColor = 0;
     }
 
     private enum Mode {
